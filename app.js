@@ -1,0 +1,18 @@
+const UART_SERVICE='6e400001-b5a3-f393-e0a9-e50e24dcca9e',UART_RX='6e400002-b5a3-f393-e0a9-e50e24dcca9e',UART_TX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+const $=s=>document.querySelector(s), enc=new TextEncoder(), dec=new TextDecoder();
+let device,rx,connected=false,buffer='',held=null,speed=180;
+const toast=msg=>{const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._id);t._id=setTimeout(()=>t.classList.remove('show'),2200)};
+function state(on,label=on?'Connected':'Not connected'){connected=on;$('#status').textContent=label;$('#statusDot').classList.toggle('on',on);$('#connect').textContent=on?'Disconnect':'Connect micro:bit'}
+async function send(line){if(!connected||!rx)return;try{await rx.writeValueWithoutResponse(enc.encode(line+'\n'))}catch(e){toast('Command not sent');state(false)}}
+async function connect(){if(connected){device?.gatt?.disconnect();state(false);return}if(!navigator.bluetooth){toast('Web Bluetooth is not available in this browser');return}try{state(false,'Pairing…');device=await navigator.bluetooth.requestDevice({filters:[{services:[UART_SERVICE]}]});device.addEventListener('gattserverdisconnected',()=>{release();state(false);toast('Robot disconnected')});const server=await device.gatt.connect(),service=await server.getPrimaryService(UART_SERVICE);rx=await service.getCharacteristic(UART_RX);const tx=await service.getCharacteristic(UART_TX);await tx.startNotifications();tx.addEventListener('characteristicvaluechanged',onData);state(true);toast('Robot ready');send('HELLO')}catch(e){state(false);if(e.name!=='NotFoundError')toast('Could not connect: '+e.message)}}
+function onData(e){buffer+=dec.decode(e.target.value);const lines=buffer.split(/\r?\n/);buffer=lines.pop();lines.forEach(parse)}
+function parse(line){const [type,...v]=line.trim().split(/\s+/);if(type==='DIST')$('#distance').textContent=v[0];if(type==='LINE'){showSensor('#lineLeft',v[0]);showSensor('#lineRight',v[1])}if(type==='VER')$('#status').textContent='Connected · '+v[0]}
+function showSensor(sel,v){const el=$(sel);el.textContent=v==='1'?'LINE':'CLEAR';el.style.color=v==='1'?'#35d3c8':'#91a4bd'}
+function drive(dir){if(dir==='stop')return release();held=dir;document.querySelectorAll('[data-drive]').forEach(b=>b.classList.toggle('active',b.dataset.drive===dir));send(`DRV ${dir} ${speed}`)}
+function release(){if(!held&&!connected)return;held=null;document.querySelectorAll('[data-drive]').forEach(b=>b.classList.remove('active'));send('STOP')}
+$('#connect').addEventListener('click',connect);$('#stop').addEventListener('click',release);
+document.querySelectorAll('[data-drive]').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();drive(b.dataset.drive)});b.addEventListener('pointerup',release);b.addEventListener('pointercancel',release);b.addEventListener('pointerleave',e=>{if(e.buttons)release()})});
+$('#speed').addEventListener('input',e=>{$('#speedOut').textContent=speed=+e.target.value;if(held)drive(held)});$('#servo').addEventListener('input',e=>{$('#servoOut').textContent=e.target.value+'°';send('SERVO '+e.target.value)});
+['ledLeft','ledRight'].forEach((id,i)=>$('#'+id).addEventListener('click',e=>{const b=e.currentTarget,on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);send(`LED ${i?'R':'L'} ${on?1:0}`)}));
+const keys={w:'f',a:'l',s:'b',d:'r',q:'fl',e:'fr',z:'bl',c:'br'};
+addEventListener('keydown',e=>{if(e.repeat)return;if(e.code==='Space'){e.preventDefault();release()}else if(keys[e.key.toLowerCase()])drive(keys[e.key.toLowerCase()])});addEventListener('keyup',e=>{if(keys[e.key.toLowerCase()])release()});addEventListener('blur',release);state(false);

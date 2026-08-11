@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#07111f">
+  <title>Keyes Mecanum Remote</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="mark">K4</span><div><b>Keyes Mecanum</b><small>4WD classroom remote</small></div></div>
+    <div class="connection"><span id="statusDot"></span><span id="status">Not connected</span><button id="connect">Connect micro:bit</button></div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div><p class="eyebrow">BUILD • PAIR • DRIVE</p><h1>Your robot, under control.</h1><p>Drive in every direction, operate the servo and lights, and watch the sensors—directly from a secure Bluetooth connection.</p></div>
+      <div class="robot" aria-hidden="true"><i></i><i></i><span>micro:bit</span><i></i><i></i></div>
+    </section>
+
+    <section class="grid">
+      <article class="card drive-card">
+        <div class="card-title"><div><p class="eyebrow">MOTION</p><h2>Mecanum drive</h2></div><button class="stop" id="stop">STOP</button></div>
+        <div class="drive-wrap">
+          <div class="pad" id="pad">
+            <button data-drive="fl" aria-label="Forward left">↖</button><button data-drive="f" aria-label="Forward">↑</button><button data-drive="fr" aria-label="Forward right">↗</button>
+            <button data-drive="l" aria-label="Strafe left">←</button><button data-drive="stop" class="pad-stop" aria-label="Stop">■</button><button data-drive="r" aria-label="Strafe right">→</button>
+            <button data-drive="bl" aria-label="Backward left">↙</button><button data-drive="b" aria-label="Backward">↓</button><button data-drive="br" aria-label="Backward right">↘</button>
+          </div>
+          <div class="speed"><label for="speed">Speed <output id="speedOut">180</output></label><input id="speed" type="range" min="60" max="255" value="180"><div class="keys">Keyboard: W A S D · Q E Z C · Space</div></div>
+        </div>
+      </article>
+
+      <article class="card">
+        <p class="eyebrow">OUTPUTS</p><h2>Accessories</h2>
+        <label class="range-label" for="servo">Servo angle <output id="servoOut">90°</output></label><input id="servo" type="range" min="0" max="180" value="90">
+        <div class="toggles"><button id="ledLeft" aria-pressed="false"><span class="lamp"></span>Left light</button><button id="ledRight" aria-pressed="false"><span class="lamp"></span>Right light</button></div>
+      </article>
+
+      <article class="card telemetry">
+        <div class="card-title"><div><p class="eyebrow">LIVE</p><h2>Telemetry</h2></div><span class="pulse">●</span></div>
+        <div class="distance"><strong id="distance">—</strong><span>cm</span></div>
+        <div class="sensor-row"><span>Line left <b id="lineLeft">—</b></span><span>Line right <b id="lineRight">—</b></span></div>
+      </article>
+
+      <article class="card setup">
+        <p class="eyebrow">FIRST RUN</p><h2>Flash, then pair</h2>
+        <ol><li>Open <code>firmware/keyes-mecanum-remote.ts</code> in MakeCode.</li><li>Add the Bluetooth extension and flash the micro:bit.</li><li>Return here and press Connect.</li></ol>
+        <a href="firmware/keyes-mecanum-remote.ts" download>Download firmware source</a>
+      </article>
+    </section>
+  </main>
+  <footer>Designed for KS4031 / KS4032 and BBC micro:bit V2</footer>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
