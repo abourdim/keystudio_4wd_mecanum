@@ -3,14 +3,33 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#07111f">
+  <meta name="theme-color" content="#1a1a2e">
   <title>Keyes Mecanum Remote</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header>
-    <div class="brand"><span class="mark">K4</span><div><b>Keyes Mecanum</b><small>4WD classroom remote</small></div></div>
-    <div class="connection"><span id="statusDot"></span><span id="status">Not connected</span><button id="connect">Connect micro:bit</button></div>
+  <div class="bismillah-top" lang="ar" dir="rtl" aria-label="Bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
+
+  <header class="hero-header">
+    <div class="hero-inner">
+      <div class="hero-left">
+        <div class="hero-logo">
+          <img class="logo-img" src="logo.svg" alt="Logo" onerror="this.remove();">
+        </div>
+        <div class="hero-titles">
+          <div class="hero-title">KEYES MECANUM</div>
+          <div class="hero-subtitle">4WD classroom remote <span class="hero-version">K4</span></div>
+        </div>
+      </div>
+
+      <div class="hero-right">
+        <a class="hero-credit" href="https://workshop-diy.org" target="_blank" rel="noopener" title="Powered by workshop-diy.org">
+          <img src="assets/workshop-diy-logo.svg" alt="Workshop-DIY" class="hero-credit-logo">
+        </a>
+        <span class="hero-pill"><span id="statusDot"></span><span id="status">Not connected</span></span>
+        <button id="connect">Connect micro:bit</button>
+      </div>
+    </div>
   </header>
 
   <main>

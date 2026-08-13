@@ -47,6 +47,23 @@
     </table>
   </div>
 
+  <h2>Pins, and why the LED matrix is off</h2>
+  <p>Read from the <code>mecanum_robot_v2</code> extension source, not inferred:</p>
+  <table>
+    <tr><th>Function</th><th>Pin</th></tr>
+    <tr><td>Line sensors left / center / right</td><td><strong>P3 / P4 / P10</strong></td></tr>
+    <tr><td>Ultrasonic trigger / echo</td><td>P15 / P16</td></tr>
+    <tr><td>Servo</td><td>P14</td></tr>
+    <tr><td>Motors, headlights</td><td>I2C <code>0x30</code></td></tr>
+  </table>
+  <p>P3, P4 and P10 are LED-matrix row/column drivers. With the display enabled those pins are
+  multiplexed and a digital read returns garbage, so the firmware calls <code>led.enable(false)</code>
+  at startup. It never draws on the matrix, so this costs nothing.</p>
+  <p>The ultrasonic is read by a local <code>ultraRaw()</code> &mdash; a 15&nbsp;&micro;s trigger with
+  <code>PullNone</code> on the echo pin &mdash; rather than <code>mecanumRobotV2.ultra()</code>, whose
+  10&nbsp;&micro;s trigger is the datasheet minimum and was never observed working on this sensor. The
+  extension's version remains as a fallback.</p>
+
   <h2>Protocol</h2>
   <p>The browser and firmware communicate over the Nordic UART Bluetooth service. Note that the micro:bit inverts the usual Nordic naming: <code>6e400002</code> is the board's TX (notify) and <code>6e400003</code> its RX (write). Getting these the wrong way round produces <code>NotSupportedError: GATT Error: Not supported.</code> during connect.</p>
 

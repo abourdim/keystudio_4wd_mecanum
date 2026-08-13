@@ -38,6 +38,21 @@ function wheels(ul: number, ll: number, ur: number, lr: number, s: number) {
 function stop() {
     mecanumRobotV2.state()
 }
+// Ultrasonic read proven on this robot (66, 35, 51 cm, and 67 cm after a
+// reconnection). It differs from mecanumRobotV2.ultra() in using a 15us
+// trigger instead of 10us and setting PullNone on the ECHO pin as well as the
+// trigger; 10us is the datasheet minimum and clone modules are often marginal
+// there. The extension's version is kept as a fallback below -- it has simply
+// never been observed working here, which is not the same as being broken.
+function ultraRaw(): number {
+    pins.setPull(DigitalPin.P15, PinPullMode.PullNone)
+    pins.setPull(DigitalPin.P16, PinPullMode.PullNone)
+    pins.digitalWritePin(DigitalPin.P15, 0); control.waitMicros(2)
+    pins.digitalWritePin(DigitalPin.P15, 1); control.waitMicros(15)
+    pins.digitalWritePin(DigitalPin.P15, 0)
+    let t = pins.pulseIn(DigitalPin.P16, PulseValue.High, 35000)
+    return Math.round(t * 0.017)
+}
 function servo(angle: number) {
     mecanumRobotV2.setServo(clamp(angle + SERVO_OFFSET, 0, 180))
 }
@@ -56,13 +71,19 @@ function drive(d: string, speed: number) {
     else stop()
 }
 
+// The three line sensors are on P3, P4 and P10 -- all LED-matrix row/column
+// drivers. With the display enabled those pins are multiplexed and a digital
+// read returns garbage, so LineTracking() would report noise. This firmware
+// never draws on the matrix, so switching it off costs nothing.
+led.enable(false)
+
 stop()
 servo(90)
 
 bluetooth.onBluetoothConnected(function () {
     connected = true
     lastCommand = input.runningTime()
-    bluetooth.uartWriteLine("VER K4-v3")
+    bluetooth.uartWriteLine("VER K4-v4")
 })
 bluetooth.onBluetoothDisconnected(function () {
     connected = false
@@ -84,7 +105,7 @@ bluetooth.onUartDataReceived(serial.delimiters(Delimiters.NewLine), function () 
         if (p[2] == "1") mecanumRobotV2.setLed(side, LedState.ON)
         else mecanumRobotV2.setLed(side, LedState.OFF)
     } else if (p[0] == "HELLO") {
-        bluetooth.uartWriteLine("VER K4-v3")
+        bluetooth.uartWriteLine("VER K4-v4")
     }
     // Echoed for every command so the browser can prove the receive path works
     // instead of inferring it from whether the robot happened to move.
@@ -102,7 +123,8 @@ basic.forever(function () {
 basic.forever(function () {
     if (connected) {
         bluetooth.uartWriteLine("LINE " + mecanumRobotV2.LineTracking(LT.Left) + " " + mecanumRobotV2.LineTracking(LT.Center) + " " + mecanumRobotV2.LineTracking(LT.Right))
-        let cm = mecanumRobotV2.ultra()
+        let cm = ultraRaw()
+        if (cm <= 0) cm = mecanumRobotV2.ultra()
         if (cm > 0) bluetooth.uartWriteLine("DIST " + cm)
         basic.pause(1000)
     } else {
