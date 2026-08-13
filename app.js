@@ -63,7 +63,9 @@ addEventListener('keydown',e=>{if(e.repeat)return;if(e.code==='Space'){e.prevent
 // The source is embedded in a text/plain script block rather than fetched:
 // this page is normally opened from file://, where fetch() is blocked, so a
 // runtime read would fail precisely when someone needs the code.
-const fwModal=$('#fwModal'), fwSrc=(document.getElementById('fwSource')?.textContent||'').replace(/^\n/,'');
+// ^\r?\n, not ^\n: these files are CRLF on disk, so stripping only the \n
+// leaves a stray carriage return at the top of the shown — and copied — code.
+const fwModal=$('#fwModal'), fwSrc=(document.getElementById('fwSource')?.textContent||'').replace(/^\r?\n/,'');
 $('#fwCode').textContent=fwSrc;
 // Version comes from the firmware itself, so the dialog cannot claim a build
 // the file is not. Falls back to a dash rather than inventing a number.

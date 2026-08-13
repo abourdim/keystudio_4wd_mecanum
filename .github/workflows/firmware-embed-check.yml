@@ -1,0 +1,56 @@
+# index.html carries a copy of firmware/keyes-mecanum-remote.ts, because the
+# page is normally opened from file:// where fetch() is blocked and the
+# Firmware dialog could not read the source at runtime. That duplication can
+# drift silently: edit the firmware, forget to re-run the embed tool, and the
+# dialog serves stale code that looks perfectly plausible.
+#
+# This job is the thing that notices.
+name: firmware embed check
+
+on:
+  push:
+    paths:
+      - 'firmware/**'
+      - 'index.html'
+      - 'tools/embed-firmware.js'
+      - '.github/workflows/firmware-embed-check.yml'
+  pull_request:
+    paths:
+      - 'firmware/**'
+      - 'index.html'
+      - 'tools/embed-firmware.js'
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Embedded firmware matches the source file
+        run: node tools/embed-firmware.js --check
+
+      - name: Firmware version is present and parseable
+        run: |
+          node -e "
+          const fs=require('fs');
+          const h=fs.readFileSync('index.html','utf8');
+          const m=h.match(/<script id=\"fwSource\"[^>]*>([\s\S]*?)<\/script>/);
+          if(!m) { console.error('no fwSource block in index.html'); process.exit(1); }
+          const src=m[1].replace(/^\r?\n/,'');
+          const file=fs.readFileSync('firmware/keyes-mecanum-remote.ts','utf8');
+          const norm=t=>t.split('\r\n').join('\n');
+          if(norm(src)!==norm(file)) { console.error('embedded firmware differs from the source file'); process.exit(1); }
+          // The dialog parses this out of the embedded source rather than
+          // hardcoding it, so a missing VER line would leave it showing a dash.
+          const ver=(src.match(/uartWriteLine\(\"VER ([^\"]+)\"\)/)||[])[1];
+          if(!ver) { console.error('no VER line in the embedded firmware'); process.exit(1); }
+          console.log('ok: embedded firmware matches, version '+ver);
+          "
+
+      - name: App script parses
+        run: node --check app.js
