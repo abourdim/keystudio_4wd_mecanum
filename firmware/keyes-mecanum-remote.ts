@@ -1,29 +1,50 @@
-// MakeCode JavaScript firmware for KS4031 / KS4032 + micro:bit V2.
-// In MakeCode: create a project, add the Bluetooth extension, switch to
-// JavaScript, paste this file, then set No Pairing Required in Project Settings.
+// MakeCode JavaScript firmware for the Keyestudio 4WD Mecanum robot + micro:bit V2.
+// In MakeCode: create a project, add the Bluetooth extension and the MecanumRobot V2
+// extension (github:keyestudio2019/mecanum_robot_v2), switch to JavaScript, paste this
+// file, then set No Pairing Required in Project Settings.
+//
+// This board uses the *V2* extension -- namespace mecanumRobotV2. The older
+// mecanumRobot (V1) extension compiles fine against it and then does nothing at all,
+// because its driver lives at a different I2C address. Silent, not an error.
 bluetooth.startUartService()
 bluetooth.setTransmitPower(7)
 
-const ADDR = 0x47
+// Mechanical trim for the head servo: 90 alone does not point straight ahead.
+const SERVO_OFFSET = 20
 let lastCommand = input.runningTime()
 let connected = false
 
-function pwm(channel: number, on: number, off: number) {
-    pins.i2cWriteBuffer(ADDR, pins.createBufferFromArray([0x06 + 4 * channel, on & 255]))
-    pins.i2cWriteBuffer(ADDR, pins.createBufferFromArray([0x07 + 4 * channel, on >> 8]))
-    pins.i2cWriteBuffer(ADDR, pins.createBufferFromArray([0x08 + 4 * channel, off & 255]))
-    pins.i2cWriteBuffer(ADDR, pins.createBufferFromArray([0x09 + 4 * channel, off >> 8]))
+// "| 0" turns the NaN from a malformed command into a harmless 0 rather than
+// letting it reach the motors.
+function clamp(v: number, lo: number, hi: number): number {
+    return Math.constrain(v | 0, lo, hi)
 }
-function motor(dir: number, speed: number, a: number, b: number, enable: number) {
-    let power = Math.map(Math.constrain(speed, 0, 255), 0, 255, 0, 4095)
-    pwm(a, dir > 0 ? 4096 : 0, 0); pwm(b, dir < 0 ? 4096 : 0, 0); pwm(enable, 0, power)
+function wheel(which: LR, dir: number, s: number) {
+    if (dir == 0) {
+        mecanumRobotV2.Motor(which, MD.Forward, 0)
+    } else if (dir > 0) {
+        mecanumRobotV2.Motor(which, MD.Forward, s)
+    } else {
+        mecanumRobotV2.Motor(which, MD.Back, s)
+    }
 }
-function wheels(fl: number, fr: number, rl: number, rr: number, speed: number) {
-    motor(fl, speed, 4, 3, 5); motor(fr, speed, 2, 1, 0)
-    motor(rl, speed, 10, 9, 11); motor(rr, speed, 8, 7, 6)
+// Wheel order: upper-left, lower-left, upper-right, lower-right.
+function wheels(ul: number, ll: number, ur: number, lr: number, s: number) {
+    wheel(LR.Upper_left, ul, s)
+    wheel(LR.Lower_left, ll, s)
+    wheel(LR.Upper_right, ur, s)
+    wheel(LR.Lower_right, lr, s)
 }
-function stop() { wheels(0, 0, 0, 0, 0) }
-function drive(d: string, s: number) {
+function stop() {
+    mecanumRobotV2.state()
+}
+function servo(angle: number) {
+    mecanumRobotV2.setServo(clamp(angle + SERVO_OFFSET, 0, 180))
+}
+// Copied from the known-working Keyestudio program rather than derived -- strafing
+// and the diagonals depend on each mecanum wheel's roller orientation.
+function drive(d: string, speed: number) {
+    let s = clamp(speed, 0, 100)
     if (d == "f") wheels(1, 1, 1, 1, s)
     else if (d == "b") wheels(-1, -1, -1, -1, s)
     else if (d == "l") wheels(-1, 1, 1, -1, s)
@@ -34,37 +55,57 @@ function drive(d: string, s: number) {
     else if (d == "br") wheels(0, -1, -1, 0, s)
     else stop()
 }
-function servo(angle: number) { pins.servoWritePin(AnalogPin.P14, Math.constrain(angle, 0, 180)) }
-function distance(): number {
-    pins.digitalWritePin(DigitalPin.P15, 0); control.waitMicros(2)
-    pins.digitalWritePin(DigitalPin.P15, 1); control.waitMicros(15); pins.digitalWritePin(DigitalPin.P15, 0)
-    let t = pins.pulseIn(DigitalPin.P16, PulseValue.High, 35000)
-    return Math.round(t * 0.017)
-}
 
-// PCA9685 startup, matching the supplied Keyestudio library.
-pins.i2cWriteBuffer(ADDR, pins.createBufferFromArray([0x00, 0x00]))
-pins.i2cWriteBuffer(ADDR, pins.createBufferFromArray([0xFA, 0, 0, 0, 0]))
-pins.i2cWriteBuffer(ADDR, pins.createBufferFromArray([0x01, 0x04]))
-pins.i2cWriteBuffer(ADDR, pins.createBufferFromArray([0x00, 0x01]))
-basic.pause(5); stop(); servo(90)
+stop()
+servo(90)
 
-bluetooth.onBluetoothConnected(function () { connected = true; lastCommand = input.runningTime(); bluetooth.uartWriteLine("VER K4-v1") })
-bluetooth.onBluetoothDisconnected(function () { connected = false; stop() })
+bluetooth.onBluetoothConnected(function () {
+    connected = true
+    lastCommand = input.runningTime()
+    bluetooth.uartWriteLine("VER K4-v3")
+})
+bluetooth.onBluetoothDisconnected(function () {
+    connected = false
+    stop()
+})
 bluetooth.onUartDataReceived(serial.delimiters(Delimiters.NewLine), function () {
     let cmd = bluetooth.uartReadUntil(serial.delimiters(Delimiters.NewLine)).trim()
-    let p = cmd.split(" "); lastCommand = input.runningTime()
-    if (p[0] == "DRV") drive(p[1], parseInt(p[2]))
-    else if (p[0] == "STOP") stop()
-    else if (p[0] == "SERVO") servo(parseInt(p[1]))
-    else if (p[0] == "LED") pwm(p[1] == "L" ? 12 : 13, 0, p[2] == "1" ? 4095 : 0)
-    else if (p[0] == "HELLO") bluetooth.uartWriteLine("VER K4-v1")
+    let p = cmd.split(" ")
+    lastCommand = input.runningTime()
+    if (p[0] == "DRV") {
+        drive(p[1], parseInt(p[2]))
+    } else if (p[0] == "STOP") {
+        stop()
+    } else if (p[0] == "SERVO") {
+        servo(parseInt(p[1]))
+    } else if (p[0] == "LED") {
+        let side = LedCount.Left
+        if (p[1] == "R") side = LedCount.Right
+        if (p[2] == "1") mecanumRobotV2.setLed(side, LedState.ON)
+        else mecanumRobotV2.setLed(side, LedState.OFF)
+    } else if (p[0] == "HELLO") {
+        bluetooth.uartWriteLine("VER K4-v3")
+    }
+    // Echoed for every command so the browser can prove the receive path works
+    // instead of inferring it from whether the robot happened to move.
+    bluetooth.uartWriteLine("ACK " + p[0])
 })
+
+// Watchdog stays on its own fast loop so a stale link still stops the wheels
+// quickly, independent of how long the telemetry loop is blocked.
 basic.forever(function () {
     if (connected && input.runningTime() - lastCommand > 1500) stop()
+    basic.pause(200)
+})
+// Telemetry is deliberately slow: the ultrasonic read blocks, and running it too
+// often starves the BLE stack until it drops the GATT link.
+basic.forever(function () {
     if (connected) {
-        bluetooth.uartWriteLine("LINE " + pins.digitalReadPin(DigitalPin.P1) + " " + pins.digitalReadPin(DigitalPin.P2))
-        bluetooth.uartWriteLine("DIST " + distance())
+        bluetooth.uartWriteLine("LINE " + mecanumRobotV2.LineTracking(LT.Left) + " " + mecanumRobotV2.LineTracking(LT.Center) + " " + mecanumRobotV2.LineTracking(LT.Right))
+        let cm = mecanumRobotV2.ultra()
+        if (cm > 0) bluetooth.uartWriteLine("DIST " + cm)
+        basic.pause(1000)
+    } else {
+        basic.pause(250)
     }
-    basic.pause(500)
 })

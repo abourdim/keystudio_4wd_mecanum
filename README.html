@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#07111f">
+  <title>Keyes 4WD Mecanum RXY — README</title>
+  <style>
+    :root{--ink:#eaf2ff;--muted:#91a4bd;--line:#21344d;--cyan:#35d3c8;--red:#ff5263;--bg:#07111f}
+    *{box-sizing:border-box}
+    body{margin:0;background:radial-gradient(circle at 80% 0,#17304c 0,transparent 35%),var(--bg);color:var(--ink);font:16px/1.65 system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+    main{max-width:820px;margin:auto;padding:56px 24px 80px}
+    .mark{display:grid;place-items:center;width:52px;height:52px;border-radius:14px;background:var(--cyan);color:#05151b;font-weight:900;font-size:20px;margin-bottom:22px}
+    h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.04em;margin:0 0 14px}
+    .lede{color:var(--muted);font-size:18px;margin:0 0 44px}
+    h2{font-size:22px;margin:44px 0 12px;padding-top:22px;border-top:1px solid var(--line)}
+    p{margin:0 0 14px}
+    code{background:#112238;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:.9em}
+    strong{color:var(--cyan)}
+    .note{border:1px solid #ff526359;background:#ff526320;color:#ffb1b9;border-radius:12px;padding:14px 16px;margin:18px 0}
+    table{border-collapse:collapse;width:100%;margin:18px 0;font-size:15px}
+    th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+    th{color:var(--muted);font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+    td code{background:none;border:0;padding:0;color:var(--cyan)}
+    .scroll{overflow-x:auto}
+    footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin-top:52px;padding-top:22px}
+  </style>
+</head>
+<body>
+<main>
+  <div class="mark">K4</div>
+  <h1>Keyes 4WD Mecanum RXY</h1>
+  <p class="lede">A dependency-free Web Bluetooth remote for the Keyestudio 4WD Mecanum robot and BBC micro:bit&nbsp;V2.</p>
+
+  <h2>Run</h2>
+  <p>Open <code>index.html</code> in a Web Bluetooth-capable browser — Chrome treats <code>file://</code> as a secure origin, so no local server is required.</p>
+  <p>Flash <code>firmware/keyes-mecanum-remote.ts</code> through MakeCode first, with the <strong>Bluetooth</strong> extension and the <strong>MecanumRobot V2</strong> extension (<code>github:keyestudio2019/mecanum_robot_v2</code>) added, and <strong>No Pairing Required</strong> enabled in Project Settings.</p>
+
+  <h2>Which extension</h2>
+  <p>This board needs the <strong>V2</strong> extension, namespace <code>mecanumRobotV2</code>. There is an older <code>mecanumRobot</code> (V1) extension for the KS4031/KS4032 with an almost identical API — it compiles cleanly against this robot and then does nothing at all, because its motor driver sits at a different I2C address and never acknowledges. No error, no exception, no log line; commands are simply discarded.</p>
+  <div class="note">Signs you are on the wrong extension: Bluetooth connects, commands are acknowledged, the ultrasonic and line sensors report real values, and nothing moves.</div>
+  <div class="scroll">
+    <table>
+      <tr><th></th><th>V1</th><th>V2</th></tr>
+      <tr><td>Stop</td><td><code>state(MotorState.stop)</code></td><td><code>state()</code>, no argument</td></tr>
+      <tr><td>Line sensors</td><td><code>LT.Left</code>, <code>LT.Right</code></td><td><code>LT.Left</code>, <code>LT.Center</code>, <code>LT.Right</code></td></tr>
+    </table>
+  </div>
+
+  <h2>Protocol</h2>
+  <p>The browser and firmware communicate over the Nordic UART Bluetooth service. Note that the micro:bit inverts the usual Nordic naming: <code>6e400002</code> is the board's TX (notify) and <code>6e400003</code> its RX (write). Getting these the wrong way round produces <code>NotSupportedError: GATT Error: Not supported.</code> during connect.</p>
+
+  <div class="scroll">
+    <table>
+      <tr><th>Command</th><th>Meaning</th></tr>
+      <tr><td><code>DRV direction speed</code></td><td>Drive. Speed is on the extension's 0–100 scale, not a raw 0–255 PWM duty.</td></tr>
+      <tr><td><code>STOP</code></td><td>All wheels stop.</td></tr>
+      <tr><td><code>SERVO angle</code></td><td>Head servo, 0–180, trimmed by <code>SERVO_OFFSET</code>.</td></tr>
+      <tr><td><code>LED L|R 0|1</code></td><td>Left or right headlight.</td></tr>
+      <tr><td><code>HELLO</code></td><td>Request the version string.</td></tr>
+    </table>
+  </div>
+
+  <div class="scroll">
+    <table>
+      <tr><th>Telemetry</th><th>Meaning</th></tr>
+      <tr><td><code>DIST cm</code></td><td>Ultrasonic distance.</td></tr>
+      <tr><td><code>LINE left center right</code></td><td>The three line-tracking sensors.</td></tr>
+      <tr><td><code>VER version</code></td><td>Firmware version.</td></tr>
+      <tr><td><code>ACK command</code></td><td>Echoed for every command the firmware parses.</td></tr>
+    </table>
+  </div>
+  <p>The <code>ACK</code> line is what distinguishes "the command never arrived" from "the command arrived and did nothing".</p>
+
+  <h2>Calibration</h2>
+  <p><code>SERVO_OFFSET</code> in the firmware trims the head servo — 90° alone does not point straight ahead on this chassis. The default of <code>20</code> matches the reference program; adjust it for your own robot.</p>
+  <p>The browser's speed slider defaults to <code>25</code>, which is what Keyestudio's working program uses.</p>
+
+  <div class="note">Always test with the wheels lifted off the table. The browser and firmware both issue stop commands when control is released or communication becomes stale.</div>
+
+  <footer>Designed for the Keyestudio 4WD Mecanum robot and BBC micro:bit V2.</footer>
+</main>
+</body>
+</html>
