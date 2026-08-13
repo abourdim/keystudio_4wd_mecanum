@@ -43,7 +43,11 @@ if (!re.test(html)) {
 const updated = html.replace(re, block);
 
 if (check) {
-  const drifted = updated !== html;
+  // Compare with newlines normalised. These files live on Windows and other
+  // tools rewrite them as CRLF, while the block above is written with a plain
+  // LF -- without this, the check reports drift forever on a correct file.
+  const norm = t => t.split('\r\n').join('\n');
+  const drifted = norm(updated) !== norm(html);
   console.log(drifted
     ? 'DRIFT: index.html does not match firmware/keyes-mecanum-remote.ts. Run: node tools/embed-firmware.js'
     : 'ok: embedded firmware matches the source file');

@@ -108,11 +108,22 @@
       </div>
 
       <div class="fw-note fw-note-ble">
-        <div class="fw-note-title">🛠 Bluetooth settings — set <b>No Pairing Required</b> in Project Settings</div>
+        <div class="fw-note-title">🛠 Bluetooth config — paste into pxt.json if BLE stays silent</div>
+        <pre id="fwBleCfg" class="fw-cfg">"bluetooth": {
+    "enabled": 1,
+    "open": 1,
+    "whitelist": 0,
+    "security_level": 0,
+    "uart": 1,
+    "event_service": 1,
+    "device_info_service": 1,
+    "advertising_interval": 200,
+    "advertising_power": 7
+}</pre>
         <div class="fw-note-row">
-          <button class="ghost-btn" data-copy="#fwBleCfg">📋 Copy pxt.json snippet</button>
+          <button class="ghost-btn" data-copy="#fwBleCfg">📋 Copy</button>
         </div>
-        <textarea id="fwBleCfg" readonly rows="3">"yotta": { "config": { "microbit-dal": { "bluetooth": { "open": 1, "whitelist": 0, "security_level": null } } } }</textarea>
+        <div class="fw-note-sub">In MakeCode: ⚙ <b>Project Settings</b> → <b>Edit Settings As Text</b> → merge the block above into the existing <code>pxt.json</code>. Also enable <b>No Pairing Required</b>.</div>
       </div>
 
       <div class="fw-actions">

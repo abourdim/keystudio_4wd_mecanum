@@ -85,4 +85,5 @@ async function copyText(text,label){
     ta.remove()}
 }
 $('#fwCopy').addEventListener('click',()=>copyText(fwSrc,'Firmware code'));
-fwModal.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',()=>{const t=$(b.dataset.copy);copyText(t.value,'Text')}));
+// Targets are a mix of <input> and <pre>, so read whichever the node has.
+fwModal.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',()=>{const t=$(b.dataset.copy);copyText(t.value!==undefined?t.value:t.textContent,'Text')}));
