@@ -58,3 +58,31 @@ $('#speed').addEventListener('input',e=>{$('#speedOut').textContent=speed=+e.tar
 ['ledLeft','ledRight'].forEach((id,i)=>$('#'+id).addEventListener('click',e=>{const b=e.currentTarget,on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);send(`LED ${i?'R':'L'} ${on?1:0}`)}));
 const keys={w:'f',a:'l',s:'b',d:'r',q:'fl',e:'fr',z:'bl',c:'br'};
 addEventListener('keydown',e=>{if(e.repeat)return;if(e.code==='Space'){e.preventDefault();release()}else if(keys[e.key.toLowerCase()])drive(keys[e.key.toLowerCase()])});addEventListener('keyup',e=>{if(keys[e.key.toLowerCase()])release()});addEventListener('blur',release);state(false);
+
+// ── Firmware dialog ────────────────────────────────────────────────────────
+// The source is embedded in a text/plain script block rather than fetched:
+// this page is normally opened from file://, where fetch() is blocked, so a
+// runtime read would fail precisely when someone needs the code.
+const fwModal=$('#fwModal'), fwSrc=(document.getElementById('fwSource')?.textContent||'').replace(/^\n/,'');
+$('#fwCode').textContent=fwSrc;
+// Version comes from the firmware itself, so the dialog cannot claim a build
+// the file is not. Falls back to a dash rather than inventing a number.
+const fwVer=(fwSrc.match(/uartWriteLine\("VER ([^"]+)"\)/)||[])[1];
+$('#fwVersion').textContent=fwVer||'—';
+$('#fwBuilt').textContent=document.getElementById('fwSource')?.dataset.built||'—';
+
+const openFw=on=>{fwModal.hidden=!on;document.body.style.overflow=on?'hidden':''};
+$('#fwBtn').addEventListener('click',()=>openFw(true));
+fwModal.querySelectorAll('[data-close]').forEach(el=>el.addEventListener('click',()=>openFw(false)));
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!fwModal.hidden)openFw(false)});
+
+// navigator.clipboard needs a secure context; file:// qualifies in Chrome but
+// not everywhere, so fall back to a selection copy rather than failing silently.
+async function copyText(text,label){
+  try{await navigator.clipboard.writeText(text);toast(label+' copied')}
+  catch(_){const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
+    try{document.execCommand('copy');toast(label+' copied')}catch(__){toast('Copy failed — select the text manually')}
+    ta.remove()}
+}
+$('#fwCopy').addEventListener('click',()=>copyText(fwSrc,'Firmware code'));
+fwModal.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',()=>{const t=$(b.dataset.copy);copyText(t.value,'Text')}));
